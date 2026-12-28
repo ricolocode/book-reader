@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Book Reader</title>
+<style>
+:root{--bg:#cfd6d9;--paper:#f7f5ef;--ink:#1f2428;--mut:#69737a;--line:#c3cbcf;--acc:#1f5f6b;--mark:#ffd95e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1114;--paper:#171c20;--ink:#cfd6d6;--mut:#8a949a;--line:#2a3238;--acc:#7cc4cf;--mark:#6b5a00;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1114;--paper:#171c20;--ink:#cfd6d6;--mut:#8a949a;--line:#2a3238;--acc:#7cc4cf;--mark:#6b5a00;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+.ib{background:none;border:0;padding:8px;border-radius:8px;display:grid;place-items:center}
+.ib:hover{background:var(--line)}
+.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#bar{display:flex;align-items:center;gap:4px;padding:6px 10px}
+#ttl{flex:1;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage{flex:1;min-height:0;display:flex;justify-content:center;padding:4px 14px 8px}
+#start{margin:auto;text-align:center;max-width:420px;display:flex;flex-direction:column;gap:14px;align-items:center}
+#start h1{font:700 2.6rem Georgia,"Iowan Old Style",Palatino,serif;margin:0;letter-spacing:-.01em}
+#start p{margin:0;color:var(--mut)}
+.btn{background:var(--acc);color:var(--paper);border:0;border-radius:10px;padding:12px 22px;font-weight:600;display:inline-block;cursor:pointer}
+.btn.alt{background:none;color:var(--ink);border:1px solid var(--line)}
+#book{flex:1;min-width:0;display:flex;justify-content:center}
+#page{width:100%;max-width:720px;height:100%;box-sizing:border-box;background:var(--paper);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:28px clamp(18px,5vw,44px)}
+#vp{width:100%;height:100%;overflow:hidden;touch-action:pan-y}
+#flow{font-family:Georgia,"Iowan Old Style",Palatino,serif;line-height:1.6;text-align:justify;hyphens:auto;column-fill:auto;orphans:2;widows:2}
+#flow p{margin:0;text-indent:1.4em}
+#flow h1,#flow h2,#flow h3,#flow h4,#flow h5,#flow h6{margin:.3em 0 .8em;text-indent:0;text-align:left;line-height:1.25;break-after:avoid}
+#flow h1{font-size:1.5em}#flow h2{font-size:1.3em}#flow h3,#flow h4,#flow h5,#flow h6{font-size:1.1em}
+#flow :is(h1,h2,h3,h4,h5,h6)+p{text-indent:0}
+#flow .chap{break-before:column;margin-top:0}
+::highlight(sr){background-color:var(--mark);color:inherit}
+#page.pdf{max-width:none;padding:6px;background:transparent;border:0;box-shadow:none}
+#pdfw{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+#pbox{position:relative;line-height:0;transition:opacity .18s}
+#cv{display:block;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+#hl{position:absolute;inset:0;pointer-events:none}
+#hl i{position:absolute;background:rgba(255,200,0,.4);border-radius:2px}
+:root[data-theme="dark"] #cv{filter:invert(.9) hue-rotate(180deg)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #cv{filter:invert(.9) hue-rotate(180deg)}}
+#foot{display:flex;align-items:center;gap:6px;padding:2px 12px 8px;max-width:760px;width:100%;margin:0 auto;box-sizing:border-box}
+#rng{flex:1;accent-color:var(--acc);min-width:0}
+#pg{min-width:5.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);font-size:.9rem}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+#drawer{position:absolute;top:0;bottom:0;left:0;width:min(380px,92vw);box-sizing:border-box;background:var(--paper);padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);overflow:auto;display:flex;flex-direction:column;gap:12px}
+#drawer h2{margin:0;font:700 1.3rem Georgia,"Iowan Old Style",Palatino,serif}
+#drawer h3{margin:8px 0 0;font-size:1rem}
+#drawer section{display:flex;flex-direction:column;gap:10px}
+.lst{max-height:40vh;overflow:auto;position:relative;overscroll-behavior:contain}
+#drawer[data-mode="search"] .nm{display:none}
+#drawer details>*+*{margin-top:10px}
+#drawer summary{font-weight:700;cursor:pointer;padding:6px 0;list-style:none;user-select:none}
+#drawer summary::-webkit-details-marker{display:none}
+#drawer summary::before{content:"▸";display:inline-block;width:1.2em;color:var(--acc)}
+#drawer details[open]>summary::before{content:"▾"}
+.bh{font-weight:700;color:var(--acc);padding:10px 4px 4px;position:sticky;top:0;background:var(--paper)}
+.br{display:flex;gap:6px 8px;align-items:baseline;flex-wrap:wrap;padding:6px 4px;border-bottom:1px solid var(--line)}
+.br span{min-width:4.5em;font-variant-numeric:tabular-nums}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.85rem}
+.chip:hover{border-color:var(--acc)}
+#drawer[data-mode="menu"] #sSearch,#drawer[data-mode="search"] #sMenu{display:none}
+#chs{max-height:58vh}#bibRes{max-height:52vh}
+#bibCtl{display:flex;flex-direction:column;gap:8px}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-left:auto}
+.cx{flex-basis:100%;font-size:.85rem;color:var(--mut);line-height:1.35}
+#fsz{display:flex}#fsz .ib{font-weight:700;font-size:.9rem;padding:6px 8px}
+#pgw{display:flex;align-items:baseline;gap:4px;color:var(--mut);font-size:.9rem;white-space:nowrap}
+#pgIn{width:3.4em;text-align:right;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+.hit.on{background:var(--bg);box-shadow:inset 3px 0 0 var(--acc);font-weight:600}
+.row{display:flex;gap:8px;align-items:center}
+input[type=number],input[type=search]{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
+input[type=search]{width:100%;box-sizing:border-box}
+input[type=number]{width:5.5em}
+.hit{display:flex;gap:10px;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 4px;width:100%;line-height:1.35}
+.hit:hover{background:var(--bg)}
+.hit b{flex:none;min-width:3.4em;color:var(--acc);font-variant-numeric:tabular-nums}
+.hit mark{background:var(--mark);color:inherit;border-radius:2px}
+.mut{color:var(--mut);font-size:.9rem}
+#busy{position:fixed;inset:0;z-index:30;background:var(--bg);display:grid;place-items:center;font-weight:600}
+</style>
+</head>
+<body>
+<header id="bar">
+  <button class="ib" id="bMenu" title="Menü" aria-label="Menü" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <div id="ttl">Book Reader</div>
+  <button class="ib" id="bSearch" title="Suchen" aria-label="Suchen" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+  <button class="ib" id="bTheme" title="Dunkelmodus umschalten" aria-label="Dunkelmodus umschalten"><svg class="i" viewBox="0 0 24 24"><path d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10z"/></svg></button>
+</header>
+
+<main id="stage">
+  <section id="start">
+    <h1>Book Reader</h1>
+    <p>Lade ein E-Book hoch und blättere darin wie in einem echten Buch. Unterstützt werden PDF, EPUB und TXT.</p>
+    <label class="btn" for="file">Buch auswählen</label>
+    <button class="btn alt" id="resume" hidden>Weiterlesen: <span id="rname"></span></button>
+    <p id="msg"></p>
+    <p class="mut">Du kannst eine Datei auch hierher ziehen. Buch und Lesestand bleiben auf diesem Gerät gespeichert.</p>
+  </section>
+  <div id="book" hidden>
+    <div id="page"><div id="vp"><div id="flow"></div><div id="pdfw" hidden><div id="pbox"><canvas id="cv"></canvas><div id="hl"></div></div></div></div></div>
+  </div>
+</main>
+
+<footer id="foot" hidden>
+  <span id="fsz"><button class="ib" id="fm" aria-label="Schrift kleiner">A−</button><button class="ib" id="fp" aria-label="Schrift größer">A+</button></span>
+  <button class="ib" id="pPrev" aria-label="Vorherige Seite"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <input type="range" id="rng" min="1" max="1" value="1" aria-label="Seite wählen">
+  <button class="ib" id="pNext" aria-label="Nächste Seite"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+  <span id="pgw"><input type="text" inputmode="numeric" id="pgIn" aria-label="Seitenzahl eingeben" placeholder="–" autocomplete="off"><span id="pgT">/ 1</span></span>
+</footer>
+
+<div id="ov" hidden>
+  <aside id="drawer" data-mode="menu">
+    <section id="sMenu">
+      <h2>Menü</h2>
+      <h3>Kapitel</h3>
+      <div class="mut" id="chInfo"></div>
+      <div class="lst" id="chs"></div>
+      <h3>Buch</h3>
+      <div class="row"><button class="btn alt" id="other">Anderes Buch öffnen</button><button class="btn alt" id="close">Buch schließen</button></div>
+    </section>
+    <section id="sSearch">
+      <h2>Suche</h2>
+      <h3>Wörter suchen</h3>
+      <input type="search" id="q" placeholder="Wort oder Satzteil suchen" aria-label="Suchbegriff">
+      <div class="mut" id="cnt"></div>
+      <div class="lst" id="res"></div>
+      <h3>Bibelstellen</h3>
+      <div class="row"><button class="btn alt" id="bibGo">Alle Bibelstellen suchen</button></div>
+      <div id="bibCtl" hidden>
+        <input type="search" id="bibQ" placeholder="Stelle oder Thema, z. B. Joh 3,16 oder Liebe" aria-label="Bibelstellen nach Stelle oder Thema suchen">
+        <label class="row mut">Reihenfolge in den Kapiteln<select id="bibSort"><option value="book">wie im Buch</option><option value="bible">wie in der Bibel</option></select></label>
+      </div>
+      <div class="mut" id="bibInfo"></div>
+      <div class="lst" id="bibRes"></div>
+    </section>
+  </aside>
+</div>
+
+<div id="busy" hidden>Buch wird geladen …</div>
+<input type="file" id="file" accept=".pdf,.epub,.txt,application/pdf,application/epub+zip,text/plain" hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),GAP=48,flow=$('flow'),vp=$('vp'),rng=$('rng'),qi=$('q'),root=document.documentElement;
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+let PDF=null,hlq='',chDone=true,cur=null,rtok=0,stok=0,PT=[],B=null,book=null,saved=null,page=0,total=1,stride=1,starts=[],anchor=0,hits=[],fs=+ls('br_fs')||19;
+
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null}
+function idb(m,...a){return new Promise((ok,no)=>{const r=indexedDB.open('bookreader',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onerror=()=>no(r.error);r.onsuccess=()=>{try{const q=r.result.transaction('s',m==='get'?'readonly':'readwrite').objectStore('s')[m](...a);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}catch(e){no(e)}}})}
+const pos=()=>{try{return JSON.parse(ls('br_pos')||'{}')}catch(e){return{}}};
+const save=()=>{if(!book)return;const m=pos();m[book.id]=anchor;ls('br_pos',JSON.stringify(m))};
+
+/* ---------- Dateien einlesen ---------- */
+function parseTxt(buf,id,name){
+  let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\uFFFD'))t=new TextDecoder('windows-1252').decode(buf);
+  const sep=/\r?\n\s*\r?\n/.test(t)?/\r?\n\s*\r?\n/:/\r?\n/;
+  const blocks=t.split(sep).map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean).map(x=>({t:'p',x}));
+  if(blocks.length)blocks[0].c=1;
+  return{id,title:name.replace(/\.[^.]+$/,''),lang:'de',blocks,chaps:[]};
+}
+async function parseEpub(buf,id,name){
+  const z=await JSZip.loadAsync(buf);
+  const rd=async p=>{const f=z.file(p);if(!f)throw new Error('Datei fehlt im EPUB: '+p);return f.async('string')};
+  const xml=s=>new DOMParser().parseFromString(s,'application/xml');
+  const opfPath=xml(await rd('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path');
+  const opf=xml(await rd(opfPath));
+  const res=h=>decodeURIComponent(new URL(h,'http://x/'+opfPath).pathname.slice(1));
+  const man={};opf.querySelectorAll('manifest > item').forEach(i=>man[i.getAttribute('id')]=i);
+  const sel='h1,h2,h3,h4,h5,h6,p,li,blockquote,pre',blocks=[],chaps=[];
+  for(const r of opf.querySelectorAll('spine > itemref')){
+    const it=man[r.getAttribute('idref')];if(!it||!/html/.test(it.getAttribute('media-type')||''))continue;
+    let doc;try{doc=new DOMParser().parseFromString(await rd(res(it.getAttribute('href'))),'text/html')}catch(e){continue}
+    const xs=[];let title='';
+    doc.body.querySelectorAll(sel).forEach(e=>{
+      if(e.querySelector(sel))return;
+      const x=e.textContent.replace(/\s+/g,' ').trim();if(!x)return;
+      const h=/^H[1-6]$/.test(e.tagName);if(h&&!title&&/^H[1-3]$/.test(e.tagName))title=x;
+      xs.push({t:h?e.tagName.toLowerCase():'p',x});
+    });
+    if(!xs.length)doc.body.textContent.split(/\n\s*\n/).forEach(s=>{const x=s.replace(/\s+/g,' ').trim();if(x)xs.push({t:'p',x})});
+    if(!xs.length)continue;
+    xs[0].c=1;chaps.push({i:blocks.length,t:title||'Abschnitt '+(chaps.length+1)});
+    blocks.push(...xs);
+  }
+  const g=n=>(opf.getElementsByTagNameNS('*',n)[0]||{}).textContent;
+  return{id,title:(g('title')||name.replace(/\.[^.]+$/,'')).trim(),lang:(g('language')||'de').trim(),blocks,chaps};
+}
+async function handleFile(f){
+  const msg=$('msg');msg.textContent='';
+  if(!/\.(pdf|epub|txt)$/i.test(f.name)){msg.textContent='Dieses Format wird noch nicht unterstützt. Bitte wähle eine PDF-, EPUB- oder TXT-Datei.';return}
+  $('busy').hidden=false;
+  try{
+    const buf=await f.arrayBuffer(),id=f.name+'|'+f.size;
+    const bk=/\.pdf$/i.test(f.name)?{id,title:f.name.replace(/\.[^.]+$/,''),kind:'pdf',data:buf,blocks:[],chaps:[]}:/\.epub$/i.test(f.name)?await parseEpub(buf,id,f.name):parseTxt(buf,id,f.name);
+    if(bk.kind!=='pdf'&&!bk.blocks.length)throw new Error('Es wurde kein lesbarer Text gefunden.');
+    await show(bk);saved=bk;try{await idb('put',bk,'book')}catch(e){}
+    closeP();
+  }catch(e){msg.textContent='Die Datei konnte nicht geöffnet werden: '+e.message}
+  $('busy').hidden=true;
+}
+
+/* ---------- Anzeige und Seitenaufteilung ---------- */
+async function show(bk){
+  const pdf=bk.kind==='pdf';
+  if(pdf){
+    if(!window.pdfjsLib)throw new Error('Die PDF-Unterstützung konnte nicht geladen werden.');
+    const d=await pdfjsLib.getDocument({data:new Uint8Array(bk.data.slice(0)),isEvalSupported:false}).promise;
+    PDF=d;PT=[];chDone=false;
+    try{const t=((await d.getMetadata()).info||{}).Title;if(t&&t.trim())bk.title=t.trim()}catch(e){}
+    bk.chaps=[];outline(d,bk);
+  }else PDF=null;
+  $('page').classList.toggle('pdf',pdf);$('pdfw').hidden=!pdf;flow.hidden=pdf;$('fsz').hidden=pdf;
+  bibOcc=null;btok++;hlq='';$('bibGo').disabled=false;$('bibRes').replaceChildren();$('bibInfo').textContent='';$('bibCtl').hidden=true;book=bk;B=pdf?[]:bk.blocks;anchor=Math.min(pos()[bk.id]||0,(pdf?PDF.numPages:B.length)-1);
+  const f=document.createDocumentFragment();
+  for(const b of B){const e=document.createElement(b.t);e.textContent=b.x;if(b.c)e.className='chap';f.append(e)}
+  flow.replaceChildren(f);flow.lang=bk.lang||'de';
+  $('start').hidden=true;$('book').hidden=false;$('foot').hidden=false;$('bMenu').hidden=$('bSearch').hidden=false;
+  $('ttl').textContent=bk.title;document.title=bk.title+' – Book Reader';ls('br_closed','');
+  if(!pdf&&(bk.chaps||[]).length<2&&B.length){const n=Math.min(10,Math.max(2,Math.ceil(B.length/40))),k=Math.ceil(B.length/n);bk.chaps=Array.from({length:n},(_,j)=>({i:j*k,t:'Abschnitt '+(j+1)}));bk.chNote='Im Buch wurden keine Kapitel gefunden. Hier stehen stattdessen gleich große Abschnitte.'}
+  layout();
+}
+function layout(){
+  if(!B||$('book').hidden)return;
+  if(PDF){total=PDF.numPages;rng.max=total;go(anchor,false,true);return}
+  const W=vp.clientWidth,H=vp.clientHeight;if(W<50||H<50)return;
+  stride=W+GAP;
+  Object.assign(flow.style,{width:W+'px',height:H+'px',columnWidth:W+'px',columnGap:GAP+'px',fontSize:fs+'px',transition:'none',transform:'none'});
+  total=Math.max(1,Math.round((flow.scrollWidth+GAP)/stride));
+  const x0=flow.getBoundingClientRect().left;
+  starts=Array.from(flow.children,e=>Math.floor((e.getBoundingClientRect().left-x0+2)/stride));
+  rng.max=total;
+  go(starts[anchor]||0,false,true);
+  if(qi.value.trim())search();
+}
+function go(p,anim,keep){
+  page=Math.max(0,Math.min(total-1,p));
+  if(PDF){updPg();if(!keep){anchor=page;save()}renderPdf(page,anim);return}
+  flow.style.transition=anim?'transform .3s ease':'none';
+  flow.style.transform='translateX('+(-page*stride)+'px)';
+  updPg();
+  if(!keep){
+    let lo=0,hi=starts.length;
+    while(lo<hi){const m=(lo+hi)>>1;starts[m]<page?lo=m+1:hi=m}
+    anchor=lo<starts.length&&starts[lo]===page?lo:Math.max(0,lo-1);save();
+  }
+}
+
+/* ---------- Seitenzahlen ---------- */
+/* Zahl einer Seite = Index - Versatz. Die erste gedruckte Seitenzahl im Buch bestimmt den Versatz, Seiten davor werden heruntergezählt; Seiten vor Seite 1 haben keine Zahl. */
+const PNO=()=>PDF&&book&&book.off!=null?book.off:-1;
+const pn=i=>i-PNO(),pl=i=>pn(i)>=1?String(pn(i)):'–';
+function updPg(){
+  const n=pn(page),g=$('pgIn');
+  if(document.activeElement!==g)g.value=n>=1?n:'';
+  $('pgT').textContent='/ '+Math.max(1,total-1-PNO());rng.value=page+1;
+}
+function jumpNo(n){
+  if(!B||!(n>=1))return;
+  go(Math.max(0,Math.min(total-1,n+PNO())),false);
+  const g=$('pgIn');if(document.activeElement===g)g.value=pn(page)>=1?pn(page):'';
+}
+{
+  const g=$('pgIn');let t;
+  g.oninput=()=>{g.value=g.value.replace(/\D/g,'');clearTimeout(t);t=setTimeout(()=>jumpNo(parseInt(g.value,10)),450)};
+  g.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(t);jumpNo(parseInt(g.value,10));g.blur()}};
+  g.onfocus=()=>g.select();
+  g.onblur=()=>{clearTimeout(t);updPg()};
+}
+/* erste gedruckte Seitenzahl finden: Zahl allein in Kopf- oder Fußzeile, Mehrheit der Seiten entscheidet */
+async function footOff(d){
+  const N=d.numPages,votes={};
+  for(let j=0;j<Math.min(N,120);j++){
+    const P=await ptPage(j);if(PDF!==d)throw 0;
+    let mn=1e9,mx=-1e9;for(const it of P.it){mn=Math.min(mn,it[3]);mx=Math.max(mx,it[3])}
+    const r=mx-mn;if(!(r>50))continue;
+    for(const it of P.it){
+      const s=P.s.substr(it[0],it[1]).trim();
+      if(/^\d{1,4}$/.test(s)&&(it[3]<=mn+r*.07||it[3]>=mx-r*.07)){const o=j-(+s);votes[o]=(votes[o]||0)+1;break}
+    }
+  }
+  let bo=null,bv=0;for(const k in votes)if(votes[k]>bv){bv=votes[k];bo=+k}
+  return bv>=3?bo:null;
+}
+
+/* ---------- PDF ---------- */
+const chOpen=()=>!$('ov').hidden;
+const nk=t=>t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+const saveCh=bk=>ls('br_ch4_'+bk.id,JSON.stringify({c:bk.chaps,n:bk.chNote,off:bk.off!=null?bk.off:-1,toc:bk.toc?1:0}));
+function pageLines(P){
+  const its=P.it.map(it=>({s:P.s.substr(it[0],it[1]),x:it[2],y:it[3],w:it[4],h:it[5]||10})).filter(i=>i.s.trim());
+  its.sort((a,b)=>b.y-a.y||a.x-b.x);
+  const L=[];
+  for(const i of its){const l=L[L.length-1];if(l&&Math.abs(l.y-i.y)<i.h*.5)l.a.push(i);else L.push({y:i.y,a:[i]})}
+  return L.map(l=>{
+    l.a.sort((p,q)=>p.x-q.x);
+    let t='',e=null;
+    for(const i of l.a){t+=(e!==null&&i.x-e>i.h*.25?' ':'')+i.s;e=i.x+i.w}
+    const nl=l.a.reduce((s,i)=>s+i.s.length,0)||1;
+    return{y:l.y,x:l.a[0].x,h:l.a[0].h,hw:l.a.reduce((s,i)=>s+i.h*i.s.length,0)/nl,r:Math.max(...l.a.map(i=>i.x+i.w)),t:t.replace(/\s+/g,' ').trim()};
+  }).filter(l=>l.t);
+}
+/* Kapitel aus dem gedruckten Inhaltsverzeichnis lesen */
+async function tocChapters(d){
+  const N=d.numPages,M=Math.min(N,Math.max(12,Math.ceil(N*.12)),45);
+  const hdr=/^(inhaltsverzeichnis|inhaltsübersicht|inhalt|table of contents|contents)\b/i;
+  const ent=t=>{
+    const m=t.match(/^(.+?)(?:\s*[.·…_‧•]{2,}\s*|\s+)(\d{1,4})$/u);if(!m)return null;
+    const title=m[1].replace(/[\s.·…_‧•\-–—]+$/,'').trim(),p=+m[2];
+    if(title.length<2||!/\p{L}/u.test(title)||p<1||p>N+80)return null;
+    if(!/[.·…_‧•]{3,}/.test(t)&&/^(kapitel|chapter|teil|part|abschnitt)\s+\d+$/i.test(t))return null;
+    return{t:title,p};
+  };
+  let first=-1,last=-1,all=[];
+  for(let i=0;i<M;i++){
+    const L=pageLines(await ptPage(i));if(PDF!==d)throw 0;
+    const es=[];let pend=[];
+    const mnx=Math.min(...L.map(l=>l.x)),mxr=Math.max(...L.map(l=>l.r));
+    for(const l of L){
+      const e=ent(l.t);
+      if(e){
+        /* umbrochene Titel: Zeilen ohne Seitenzahl direkt darüber gehören zum Titel */
+        const up=[];
+        for(let k=pend.length-1;k>=0;k--){
+          const q=pend[k],nx=k===pend.length-1?l:pend[k+1],nt=k===pend.length-1?e.t:pend[k+1].t;
+          if(q.y-nx.y>nx.h*2.4)break;
+          if(q.r-mnx>=(mxr-mnx)*.5||/^\p{Ll}/u.test(nt))up.unshift(q.t);else break;
+        }
+        if(up.length)e.t=up.join(' ')+' '+e.t;
+        es.push({...e,x:l.x,h:l.h});pend=[];
+      }else if(hdr.test(l.t))pend=[];
+      else{pend.push(l);if(pend.length>3)pend.shift()}
+    }
+    const isH=L.slice(0,5).some(l=>hdr.test(l.t)&&l.t.length<40);
+    const ok=(es.length>=4&&es.length>=L.length*.35)||(isH&&es.length>=2);
+    if(first<0){if(ok){first=i;last=i;all=es}}
+    else if(i===last+1&&(ok||(es.length>=1&&L.length<=3&&es[0].p>=all[all.length-1].p)||(es.length>=2&&es.length>=L.length*.5))){last=i;all=all.concat(es)}
+    else break;
+  }
+  if(first<0||all.length<3)return null;
+  const minx=Math.min(...all.map(e=>e.x));
+  let lp=0;const es=[];
+  for(const e of all){
+    const m=e.t.match(/^(\d+(?:\.\d+)+)/);
+    e.lv=m?m[1].split('.').length-1:Math.min(2,Math.round((e.x-minx)/(e.h*1.6)));
+    if(e.lv>1||e.p<lp)continue;
+    lp=e.p;es.push(e);
+  }
+  if(es.length<3)return null;
+  /* Versatz zwischen gedruckter Seitenzahl und PDF-Seite über die Überschriften im Text bestimmen */
+  const top=es.filter(e=>e.lv===0),cand=(top.length>=2?top:es).slice(0,6),votes={};
+  let from=last+1,found=0,fo=null;
+  for(const e of cand){
+    const key=nk(e.t.replace(/^(?:(?:kapitel|chapter|teil|part)\s+(?:\d+|[ivxlc]+)\b|\d+(?:\.\d+)*\.?)[\s:.\-–—]*/i,'')).slice(0,22);
+    if(key.length<4)continue;
+    for(let i=from;i<N;i++){
+      const L=pageLines(await ptPage(i));if(PDF!==d)throw 0;
+      if(L.some(l=>{const k=nk(l.t);return k.startsWith(key)||(k.length>=6&&key.startsWith(k))})){
+        const o=i-e.p;votes[o]=(votes[o]||0)+1;if(fo===null)fo=o;found++;from=i+1;break;
+      }
+    }
+  }
+  let off=found?fo:last+1-es[0].p;
+  if(found){let bv=votes[fo];for(const o in votes)if(votes[o]>bv){bv=votes[o];off=+o}}
+  const c=es.map(e=>({p:e.p,pg:Math.max(0,Math.min(N-1,e.p+off)),t:'\u2003'.repeat(e.lv)+e.t}));
+  return{c,off,n:found?'Kapitel aus dem Inhaltsverzeichnis des Buches übernommen.':'Kapitel aus dem Inhaltsverzeichnis übernommen, die Seitenzahlen konnten aber nicht sicher zugeordnet werden. Stimmt der Sprung nicht, hilft der Seitenversatz.'};
+}
+async function detect(d){
+  const N=d.numPages,pgs=[];
+  for(let i=0;i<N;i++){
+    pgs.push(await ptPage(i));if(PDF!==d)throw 0;
+    if(i%10===0&&chOpen())$('chInfo').textContent='Kapitel werden erstellt …';
+  }
+  /* normale Schriftgröße = häufigste Größe (nach Zeichenzahl) */
+  const cnt={};let body=0,best=0;
+  for(const P of pgs)for(const it of P.it){const h=Math.round(it[5]*2)/2;cnt[h]=(cnt[h]||0)+it[1]}
+  for(const h in cnt)if(cnt[h]>best){best=cnt[h];body=+h}
+  const kw=/^((kapitel|chapter|teil|part|buch)\s+(\d+|[ivxlc]+)\b|(prolog|epilog|vorwort|einleitung|nachwort|prologue|epilogue|preface|introduction)$)/i;
+  const num=/^((kapitel|chapter|teil|part|buch)\s+(\d+|[ivxlc]+)|\d{1,3})\.?$/i;
+  /* 1. alle Überschriften-Blöcke sammeln: aufeinanderfolgende große Zeilen = eine (mehrzeilige) Überschrift */
+  const raw=[];
+  pgs.forEach((P,i)=>{
+    const L=pageLines(P),big=l=>l.hw>=body*1.18;
+    for(let k=0;k<L.length;k++){
+      if(!big(L[k])&&!kw.test(L[k].t))continue;
+      const ln=[L[k]];
+      while(k+1<L.length&&ln.length<4&&big(L[k+1])&&L[k].y-L[k+1].y<L[k].h*2.4&&Math.abs(L[k+1].hw-L[k].hw)<L[k].hw*.35){k++;ln.push(L[k])}
+      let t='';
+      for(const l of ln)t+=(t?(num.test(t)?' – ':' '):'')+l.t;
+      t=t.replace(/\s+/g,' ').trim();
+      if(!/\p{L}/u.test(t)||t.length<3||t.length>250)continue;
+      raw.push({pg:i,t,h:Math.max(...ln.map(l=>l.hw)),kw:kw.test(t)});
+    }
+  });
+  /* 2. Kopfzeilen (wiederholen sich auf vielen Seiten) und doppelte Einträge entfernen */
+  const seen={};for(const r of raw)seen[r.t]=(seen[r.t]||0)+1;
+  let c=raw.filter((r,k)=>seen[r.t]<=2&&!raw.slice(0,k).some(q=>q.pg===r.pg&&q.t===r.t));
+  /* 3. Kapitelebene = größte Schriftgröße, die mehrfach vorkommt; kleinere Zwischenüberschriften fallen weg */
+  const hs={};for(const r of c)if(!r.kw){const h=Math.round(r.h);hs[h]=(hs[h]||0)+1}
+  const sz=Object.keys(hs).map(Number).filter(h=>hs[h]>=2).sort((a,b)=>b-a);
+  if(sz.length)c=c.filter(r=>r.kw||Math.abs(r.h-sz[0])<=sz[0]*.08);
+  if(N>10&&c.length>N*.4)c=c.filter(r=>r.kw);
+  if(c.length>=2)return{c:c.map(r=>({pg:r.pg,t:r.t})),n:'Im Buch war kein Inhaltsverzeichnis zu finden. Die Kapitel wurden deshalb automatisch aus den Überschriften im Text erstellt, mit dem vollständigen Überschriftentext. Die Erkennung ist nicht immer perfekt.'};
+  const st=N<=40?5:N<=150?10:N<=400?25:50,s=[];
+  for(let i=0;i<N;i+=st)s.push({pg:i,t:'Abschnitt '+(s.length+1)});
+  return{c:s,n:'Im Buch wurde weder ein Inhaltsverzeichnis noch eine Kapitelüberschrift erkannt. Hier stehen stattdessen Seitenabschnitte.'};
+}
+async function outline(d,bk){
+  try{const c=JSON.parse(ls('br_ch4_'+bk.id)||'null');if(c&&c.c.length){bk.chaps=c.c;bk.chNote=c.n;bk.off=c.off!=null?c.off:-1;bk.toc=!!c.toc;chDone=true;if(chOpen()&&book)fillChaps();updPg();return}}catch(e){}
+  await new Promise(r=>setTimeout(r,800));if(PDF!==d)return;
+  let out=[],note='',off=null;bk.toc=false;
+  /* 1. Seitenzählung aus den gedruckten Seitenzahlen */
+  try{off=await footOff(d)}catch(e){}
+  if(PDF!==d)return;
+  /* 2. Inhaltsverzeichnis des Buches lesen */
+  try{const r=await tocChapters(d);if(r){out=r.c;note=r.n;bk.toc=true;if(off==null)off=r.off}}catch(e){}
+  if(PDF!==d)return;
+  if(off!=null)for(const c of out)if(c.p!=null)c.pg=Math.max(0,Math.min(d.numPages-1,c.p+off));
+  /* 3. im PDF eingebautes Inhaltsverzeichnis */
+  if(!out.length){
+    const walk=async(items,dep)=>{for(const it of items||[]){
+      try{
+        const dest=typeof it.dest==='string'?await d.getDestination(it.dest):it.dest,t=(it.title||'').trim();
+        if(dest&&t)out.push({pg:typeof dest[0]==='object'?await d.getPageIndex(dest[0]):dest[0],t:'\u2003'.repeat(dep)+t});
+      }catch(e){}
+      if(dep<1)await walk(it.items,dep+1);
+    }};
+    try{await walk(await d.getOutline(),0)}catch(e){}
+    if(out.length)note='Kapitel aus dem im PDF eingebauten Inhaltsverzeichnis.';
+  }
+  if(PDF!==d)return;
+  /* 4. selbst erstellen: Überschriften im Text, zuletzt gleich große Abschnitte */
+  if(out.length<2){try{const r=await detect(d);out=r.c;note=r.n}catch(e){}}
+  if(PDF!==d)return;
+  if(!out.length){const N=d.numPages,st=N<=40?5:N<=150?10:N<=400?25:50;for(let i=0;i<N;i+=st)out.push({pg:i,t:'Abschnitt '+(out.length+1)});note='Im Buch wurde kein Inhaltsverzeichnis erkannt. Hier stehen stattdessen gleich große Abschnitte.'}
+  bk.off=off!=null?off:-1;bk.chaps=out;bk.chNote=note;chDone=true;saveCh(bk);
+  if(chOpen()&&book)fillChaps();
+  updPg();if(bibOcc)renderBib();
+}
+let rtask=null;
+async function renderPdf(n,anim){
+  const t=++rtok,pb=$('pbox');
+  if(rtask){try{rtask.cancel()}catch(e){}}
+  if(anim)pb.style.opacity=.3;
+  try{
+    const pg=await PDF.getPage(n+1);if(t!==rtok)return;
+    const box=$('pdfw'),dpr=window.devicePixelRatio||1,v0=pg.getViewport({scale:1});
+    const sc=Math.min(box.clientWidth/v0.width,box.clientHeight/v0.height),v=pg.getViewport({scale:sc*dpr});
+    const c=document.createElement('canvas');c.width=Math.floor(v.width);c.height=Math.floor(v.height);
+    rtask=pg.render({canvasContext:c.getContext('2d'),viewport:v});await rtask.promise;
+    if(t!==rtok)return;
+    c.id='cv';c.style.width=v.width/dpr+'px';c.style.height=v.height/dpr+'px';
+    $('cv').replaceWith(c);pb.style.opacity=1;
+    cur={pg,sc};drawHl();
+  }catch(e){if(t===rtok)pb.style.opacity=1}
+}
+async function ptPage(n){
+  if(PT[n])return PT[n];
+  const d=PDF,arr=PT,tc=await (await d.getPage(n+1)).getTextContent(),it=[];let s='';
+  for(const x of tc.items){
+    if(typeof x.str!=='string')continue;
+    it.push([s.length,x.str.length,x.transform[4],x.transform[5],x.width,x.height]);
+    s+=x.str+(x.hasEOL?' ':'');
+  }
+  return arr[n]={s,l:s.toLowerCase(),it};
+}
+async function drawHl(){
+  const L=$('hl');L.replaceChildren();
+  const q=(hlq||qi.value).trim().toLowerCase();if(!PDF||!cur||q.length<2)return;
+  const n=page,P=await ptPage(n);if(n!==page)return;
+  const sc=cur.sc,vv=cur.pg.getViewport({scale:sc}),f=document.createDocumentFragment();
+  for(let o=P.l.indexOf(q);o>-1;o=P.l.indexOf(q,o+q.length)){
+    for(const it of P.it){
+      const a=Math.max(o,it[0]),b=Math.min(o+q.length,it[0]+it[1]);
+      if(a>=b)continue;
+      const [x,y]=vv.convertToViewportPoint(it[2],it[3]),k=it[4]*sc/it[1],h=it[5]*sc,e=document.createElement('i');
+      e.style.cssText='left:'+(x+(a-it[0])*k)+'px;top:'+(y-h*.85)+'px;width:'+(b-a)*k+'px;height:'+h*1.05+'px';
+      f.append(e);
+    }
+  }
+  L.replaceChildren(f);
+}
+async function searchPdf(q){
+  const t=++stok,L=$('res'),N=PDF.numPages;let cnt=0;
+  for(let i=0;i<N&&cnt<500;i++){
+    const P=await ptPage(i);if(t!==stok)return;
+    for(let o=P.l.indexOf(q);o>-1&&cnt<500;o=P.l.indexOf(q,o+q.length)){
+      cnt++;
+      const b=document.createElement('button'),n=document.createElement('b'),sp=document.createElement('span'),m=document.createElement('mark'),a=Math.max(0,o-35);
+      b.className='hit';n.textContent='S. '+pl(i);m.textContent=P.s.substr(o,q.length);
+      sp.append((a?'… ':'')+P.s.slice(a,o),m,P.s.slice(o+q.length,o+q.length+45)+' …');
+      b.append(n,sp);b.onclick=()=>{go(i,false);closeP()};L.append(b);
+    }
+    if(i%4===0&&i<N-1)$('cnt').textContent='Durchsuche Seite '+(i+1)+' von '+N+' … '+cnt+' Treffer';
+  }
+  $('cnt').textContent=cnt?(cnt>=500?'Mehr als 500':cnt)+' Treffer':'Keine Treffer gefunden.';
+  drawHl();
+}
+
+/* ---------- Bedienung ---------- */
+$('pPrev').onclick=()=>go(page-1,true);
+$('pNext').onclick=()=>go(page+1,true);
+rng.oninput=()=>go(+rng.value-1,false);
+vp.addEventListener('click',e=>{
+  if(String(getSelection()).trim())return;
+  const r=vp.getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+  if(x<.33)go(page-1,true);else if(x>.67)go(page+1,true);
+});
+let sx=null;
+vp.addEventListener('touchstart',e=>{sx=e.touches[0].clientX},{passive:true});
+vp.addEventListener('touchend',e=>{if(sx==null)return;const d=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(d)>50)go(page+(d<0?1:-1),true)});
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){closeP();return}
+  if(!B||!$('ov').hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+  if(['ArrowRight','PageDown',' '].includes(e.key)){go(page+1,true);e.preventDefault()}
+  else if(['ArrowLeft','PageUp'].includes(e.key)){go(page-1,true);e.preventDefault()}
+});
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(layout,150)});
+addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+
+/* ---------- Bibelstellen ---------- */
+const P1='[.]?[ ]?';
+const BK=[
+['1. Mose','1'+P1+'Mo(?:se)?|Gen(?:esis)?'],['2. Mose','2'+P1+'Mo(?:se)?|Ex(?:odus)?'],['3. Mose','3'+P1+'Mo(?:se)?|Lev(?:itikus)?'],
+['4. Mose','4'+P1+'Mo(?:se)?|Num(?:eri)?'],['5. Mose','5'+P1+'Mo(?:se)?|Dtn|Dt|Deut(?:eronomium)?'],
+['Josua','Jos(?:ua)?'],['Richter','Ri(?:chter)?'],['Rut','Rut(?:h)?'],
+['1. Samuel','1'+P1+'Sam(?:uel)?'],['2. Samuel','2'+P1+'Sam(?:uel)?'],
+['1. Könige','1'+P1+'Kön(?:ige)?'],['2. Könige','2'+P1+'Kön(?:ige)?'],
+['1. Chronik','1'+P1+'Chr(?:onik)?'],['2. Chronik','2'+P1+'Chr(?:onik)?'],
+['Esra','Esr(?:a)?'],['Nehemia','Neh(?:emia)?'],['Ester','Est(?:er)?'],['Hiob','Hiob|Ijob|Hi'],
+['Psalm','Ps(?:alm(?:en)?)?'],['Sprüche','Spr(?:üche)?'],['Prediger','Pred(?:iger)?|Koh(?:elet)?'],
+['Hohelied','Hld|Hohe(?:s)?lied'],['Jesaja','Jes(?:aja)?'],['Jeremia','Jer(?:emia)?'],['Klagelieder','Klgl|Klagelieder'],
+['Hesekiel','Hes(?:ekiel)?|Ez(?:echiel)?'],['Daniel','Dan(?:iel)?'],['Hosea','Hos(?:ea)?'],['Joel','Joel'],['Amos','Am(?:os)?'],
+['Obadja','Ob(?:adja)?'],['Jona','Jona'],['Micha','Mi(?:cha)?'],['Nahum','Nah(?:um)?'],['Habakuk','Hab(?:akuk)?'],
+['Zefanja','Zef(?:anja)?'],['Haggai','Hag(?:gai)?'],['Sacharja','Sach(?:arja)?'],['Maleachi','Mal(?:eachi)?'],
+['Matthäus','Matth(?:äus)?|Mat|Mt'],['Markus','Markus|Mar|Mk'],['Lukas','Lukas|Luk|Lk'],['Johannes','Johannes|Joh'],
+['Apostelgeschichte','Apostelgeschichte|Apg'],['Römer','Römer|Röm'],
+['1. Korinther','1'+P1+'Kor(?:inther)?'],['2. Korinther','2'+P1+'Kor(?:inther)?'],
+['Galater','Gal(?:ater)?'],['Epheser','Eph(?:eser)?'],['Philipper','Phil(?:ipper)?'],['Kolosser','Kol(?:osser)?'],
+['1. Thessalonicher','1'+P1+'Thess(?:alonicher)?'],['2. Thessalonicher','2'+P1+'Thess(?:alonicher)?'],
+['1. Timotheus','1'+P1+'Tim(?:otheus)?'],['2. Timotheus','2'+P1+'Tim(?:otheus)?'],['Titus','Tit(?:us)?'],
+['Philemon','Philemon|Phlm'],['Hebräer','Hebräer|Hebr|Heb'],['Jakobus','Jakobus|Jak'],
+['1. Petrus','1'+P1+'Petr(?:us)?'],['2. Petrus','2'+P1+'Petr(?:us)?'],
+['1. Johannes','1'+P1+'Joh(?:annes)?'],['2. Johannes','2'+P1+'Joh(?:annes)?'],['3. Johannes','3'+P1+'Joh(?:annes)?'],
+['Judas','Judas|Jud'],['Offenbarung','Offenbarung|Offb|Apk']];
+/* Kapitelzahl je Buch, um Zufallstreffer (Uhrzeiten, Daten) auszusortieren */
+const BMAX=[50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,4,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22];
+const BRX=new RegExp('(?<![A-Za-zÄÖÜäöüß0-9])('+BK.map(b=>'(?:'+b[1]+')').join('|')+')[.]?[ ]*([0-9]{1,3})(?:[ ]?[,:][ ]?([0-9]{1,3})([ ]?[-–—][ ]?[0-9]{1,3}|ff?(?![A-Za-zäöüß]))?)?(?![0-9])','g');
+const BRX1=BK.map(b=>new RegExp('^(?:'+b[1]+')$'));
+function bibScan(text){
+  const out=[];
+  for(const m of text.replace(/\u00a0/g,' ').matchAll(BRX)){
+    const b=BRX1.findIndex(r=>r.test(m[1]));if(b<0)continue;
+    const c=+m[2],v=m[3]?+m[3]:0;
+    if(c<1||c>BMAX[b]||v>176)continue;
+    if(!v&&!(b===18&&m[1].length>=5))continue;
+    out.push({b,c,v,t:(m[4]||'').replace(/ /g,'').replace(/^[-—]/,'–'),raw:m[0],o:m.index});
+  }
+  return out;
+}
+let bibOcc=null,btok=0;
+async function bibRun(){
+  const t=++btok,info=$('bibInfo'),occ=[];let ord=0;
+  const add=(h,pg,r,s)=>occ.push({b:h.b,c:h.c,v:h.v,t:h.t,pg,raw:h.raw,r,ord:ord++,ctx:s.slice(Math.max(0,h.o-120),h.o+h.raw.length+120).replace(/\s+/g,' ').trim()});
+  $('bibGo').disabled=true;
+  try{
+    if(PDF){
+      const d=PDF,N=d.numPages;
+      for(let i=0;i<N;i++){
+        const P=await ptPage(i);if(t!==btok||PDF!==d)return;
+        for(const h of bibScan(P.s))add(h,i,null,P.s);
+        if(i%5===0)info.textContent='Suche Bibelstellen … Seite '+(i+1)+' von '+N+' ('+occ.length+' gefunden)';
+      }
+    }else{
+      const tr=flow.style.transform;flow.style.transition='none';flow.style.transform='none';
+      const x0=flow.getBoundingClientRect().left;
+      for(let i=0;i<B.length;i++)for(const h of bibScan(B[i].x)){
+        try{
+          const r=new Range(),n=flow.children[i].firstChild;
+          r.setStart(n,h.o);r.setEnd(n,h.o+h.raw.length);
+          add(h,Math.floor((r.getClientRects()[0].left-x0+2)/stride),r,B[i].x);
+        }catch(e){}
+      }
+      flow.style.transform=tr;
+    }
+  }catch(e){info.textContent='Die Suche ist fehlgeschlagen.';$('bibGo').disabled=false;return}
+  if(t!==btok)return;
+  bibOcc=occ;$('bibGo').disabled=false;$('bibCtl').hidden=!occ.length;renderBib();
+}
+const bref=o=>BK[o.b][0]+' '+o.c+(o.v?','+o.v:'')+o.t;
+/* Anzeige: zuerst nach den Kapiteln des Buches, darin wahlweise in Buch- oder Bibelreihenfolge */
+function renderBib(){
+  const L=$('bibRes'),fr=document.createDocumentFragment();L.replaceChildren();
+  if(!bibOcc||!book)return;
+  const raw=$('bibQ').value.trim(),words=raw.toLowerCase().split(/\s+/).filter(Boolean);
+  let qr=raw?bibScan(raw)[0]:null;
+  if(!qr&&/^.+?\s*\d{1,3}$/.test(raw)){qr=bibScan(raw+',1')[0];if(qr)qr.v=0}
+  const ok=o=>{
+    if(!words.length)return true;
+    if(qr)return o.b===qr.b&&o.c===qr.c&&(!qr.v||o.v===qr.v);
+    const hay=(bref(o)+' '+o.ctx).toLowerCase();return words.every(w=>hay.includes(w));
+  };
+  const cs=(book.chaps||[]).filter(c=>!c.t.startsWith('\u2003')).map(c=>({t:c.t.trim(),p:PDF?c.pg:starts[c.i]})).sort((a,b)=>a.p-b.p);
+  const chOf=pg=>{let k=-1;for(let j=0;j<cs.length;j++)if(cs[j].p<=pg)k=j;return k};
+  const G=new Map(),refs=new Set();let n=0;
+  for(const o of bibOcc){
+    if(!ok(o))continue;n++;
+    const k=chOf(o.pg),key=o.b+'|'+o.c+'|'+o.v+'|'+o.t;refs.add(key);
+    let g=G.get(k);if(!g){g=new Map();G.set(k,g)}
+    let e=g.get(key);if(!e){e={o,pgs:[],ord:o.ord};g.set(key,e)}
+    if(!e.pgs.some(x=>x.pg===o.pg))e.pgs.push(o);
+  }
+  const byBible=$('bibSort').value==='bible',cmp=(a,b)=>a<b?-1:a>b?1:0;
+  let shown=0;
+  for(const k of [...G.keys()].sort((a,b)=>a-b)){
+    if(shown>=1500)break;
+    const rows=[...G.get(k).values()].sort(byBible?(a,b)=>a.o.b-b.o.b||a.o.c-b.o.c||a.o.v-b.o.v||cmp(a.o.t,b.o.t):(a,b)=>a.ord-b.ord);
+    const hd=document.createElement('div');hd.className='bh';hd.textContent=k<0?'Vor dem ersten Kapitel':cs[k].t;fr.append(hd);
+    for(const e of rows){
+      shown++;
+      const row=document.createElement('div'),lab=document.createElement('span');
+      row.className='br';lab.textContent=bref(e.o);row.append(lab);
+      for(const o of e.pgs){
+        const b=document.createElement('button');b.className='chip';b.textContent='S. '+pl(o.pg);
+        b.onclick=()=>{
+          if(PDF)hlq=o.raw;else if(window.Highlight&&o.r)CSS.highlights.set('sr',new Highlight(o.r));
+          go(o.pg,false);closeP();
+        };
+        row.append(b);
+      }
+      if(words.length&&!qr){const cx=document.createElement('div');cx.className='cx';cx.textContent='… '+e.o.ctx+' …';row.append(cx)}
+      fr.append(row);
+    }
+  }
+  L.append(fr);
+  $('bibInfo').textContent=bibOcc.length?(raw?n+' von '+bibOcc.length+' Fundstellen passen':bibOcc.length+' Fundstellen, '+refs.size+' verschiedene Bibelstellen')+(shown>=1500?' (die ersten 1500 werden angezeigt)':'')+'.':'Keine Bibelstellen gefunden.';
+}
+$('bibGo').onclick=bibRun;
+$('bibQ').oninput=renderBib;
+$('bibSort').value=ls('br_bsort')||'book';
+$('bibSort').onchange=()=>{ls('br_bsort',$('bibSort').value);renderBib()};
+
+/* ---------- Menü, Suche ---------- */
+function openP(focus){
+  $('drawer').dataset.mode=focus?'search':'menu';
+  $('ov').hidden=false;if(!focus)fillChaps();
+  $('drawer').scrollTop=0;if(focus){qi.focus();qi.select()}
+}
+function closeP(){$('ov').hidden=true}
+$('ov').onclick=e=>{if(e.target===$('ov'))closeP()};
+$('bMenu').onclick=()=>openP();
+$('bSearch').onclick=()=>openP(1);
+function fillChaps(){
+  const L=$('chs');L.replaceChildren();
+  const cs=book.chaps||[],pp=c=>PDF?c.pg:starts[c.i];let curCh=null;
+  for(const c of cs)if(pp(c)<=page)curCh=c;
+  cs.forEach(c=>{
+    const b=document.createElement('button'),n=document.createElement('b'),pg=pp(c);
+    b.className='hit'+(c===curCh?' on':'');n.textContent='S. '+pl(pg);b.append(n,c.t);
+    b.onclick=()=>{go(pg,false);closeP()};L.append(b);
+  });
+  $('chInfo').textContent=!cs.length&&PDF&&!chDone?'Kapitel werden erstellt …':'';
+    const on=L.querySelector('.on');if(on)L.scrollTop=Math.max(0,on.offsetTop-L.clientHeight/2);
+}
+const setFs=n=>{fs=Math.max(14,Math.min(30,n));ls('br_fs',fs);layout()};
+$('fm').onclick=()=>setFs(fs-1);
+$('fp').onclick=()=>setFs(fs+1);
+$('other').onclick=()=>$('file').click();
+$('close').onclick=()=>{
+  save();closeP();B=book=PDF=null;ls('br_closed','1');flow.replaceChildren();$('hl').replaceChildren();
+  $('book').hidden=$('foot').hidden=$('bMenu').hidden=$('bSearch').hidden=true;
+  $('start').hidden=false;$('ttl').textContent='Book Reader';document.title='Book Reader';
+  if(window.CSS&&CSS.highlights)CSS.highlights.delete('sr');
+  resumeBtn();
+};
+let st;qi.oninput=()=>{clearTimeout(st);st=setTimeout(search,250)};
+function search(){
+  const q=qi.value.trim().toLowerCase(),L=$('res');
+  L.replaceChildren();hits=[];
+  if(window.CSS&&CSS.highlights)CSS.highlights.delete('sr');
+  $('hl').replaceChildren();stok++;hlq='';
+  if(!B||q.length<2){$('cnt').textContent=q.length&&q.length<2?'Mindestens 2 Zeichen eingeben.':'';return}
+  if(PDF){searchPdf(q);return}
+  const t=flow.style.transform;flow.style.transition='none';flow.style.transform='none';
+  const x0=flow.getBoundingClientRect().left,rs=[];
+  out:for(let i=0;i<B.length;i++){
+    const s=B[i].x,l=s.toLowerCase();
+    for(let o=l.indexOf(q);o>-1;o=l.indexOf(q,o+q.length)){
+      try{
+        const r=new Range(),n=flow.children[i].firstChild;
+        r.setStart(n,o);r.setEnd(n,o+q.length);
+        const c=r.getClientRects()[0];
+        hits.push({pg:Math.floor((c.left-x0+2)/stride),s,o});rs.push(r);
+      }catch(e){}
+      if(hits.length>=500)break out;
+    }
+  }
+  flow.style.transform=t;
+  if(window.Highlight&&rs.length)CSS.highlights.set('sr',new Highlight(...rs));
+  hits.forEach(h=>{
+    const b=document.createElement('button'),n=document.createElement('b'),sp=document.createElement('span'),m=document.createElement('mark');
+    b.className='hit';n.textContent='S. '+pl(h.pg);
+    const a=Math.max(0,h.o-35);m.textContent=h.s.substr(h.o,q.length);
+    sp.append((a?'… ':'')+h.s.slice(a,h.o),m,h.s.slice(h.o+q.length,h.o+q.length+45)+' …');
+    b.append(n,sp);b.onclick=()=>{go(h.pg,false);closeP()};L.append(b);
+  });
+  $('cnt').textContent=hits.length?(hits.length>=500?'Mehr als 500':hits.length)+' Treffer':'Keine Treffer gefunden.';
+}
+
+/* ---------- Design, Start ---------- */
+$('bTheme').onclick=()=>{
+  const dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;
+  root.dataset.theme=dark?'light':'dark';ls('br_theme',root.dataset.theme);
+};
+{const th=ls('br_theme');if(th)root.dataset.theme=th}
+$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)handleFile(f)};
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)handleFile(f)});
+function resumeBtn(){
+  $('resume').hidden=!saved;if(saved)$('rname').textContent=saved.title;
+}
+$('resume').onclick=()=>show(saved).catch(e=>{$('msg').textContent='Das Buch konnte nicht geöffnet werden: '+e.message});
+(async()=>{
+  try{saved=await idb('get','book')}catch(e){}
+  resumeBtn();
+  if(saved&&!ls('br_closed'))show(saved).catch(()=>{});
+})();
+</script>
+</body>
+</html>
