@@ -11,12 +11,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Book Reader</title>
 <style>
-:root{--bg:#cfd6d9;--paper:#f7f5ef;--ink:#1f2428;--mut:#69737a;--line:#c3cbcf;--acc:#1f5f6b;--mark:#ffd95e;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#cfd6d9;--paper:#f7f5ef;--ink:#1f2428;--mut:#69737a;--line:#c3cbcf;--acc:#1f5f6b;--mark:#ffd95e;color-scheme:light;box-sizing:border-box}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1114;--paper:#171c20;--ink:#cfd6d6;--mut:#8a949a;--line:#2a3238;--acc:#7cc4cf;--mark:#6b5a00;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0d1114;--paper:#171c20;--ink:#cfd6d6;--mut:#8a949a;--line:#2a3238;--acc:#7cc4cf;--mark:#6b5a00;color-scheme:dark}
 html,body{height:100%;margin:0}
 html{background:var(--bg)}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+body{position:fixed;inset:0;box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
